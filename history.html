@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>抽籤系統 - 歷史紀錄</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+  
+  <div class="container">
+    <div class="glass-panel">
+      
+      <div class="header-flex">
+        <h2>📜 抽獎歷史備查</h2>
+        <button id="btn-export-csv" class="btn btn-primary" style="display:none;">📥 匯出 CSV</button>
+      </div>
+
+      <div style="display:flex; gap:16px; margin-bottom: 24px;">
+        <div class="form-group" style="margin:0; width: 200px;">
+          <label>年份</label>
+          <select id="flt-year">
+            <option value="">全部年份</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0; width: 200px;">
+          <label>獎品 (選填)</label>
+          <select id="flt-prize">
+            <option value="">全部獎品</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0; width: 200px;">
+          <label>搜尋</label>
+          <input type="text" id="srch-kw" placeholder="學號或姓名...">
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>年份</th>
+              <th>抽籤時間</th>
+              <th>獎品</th>
+              <th>年級範圍</th>
+              <th>年級班級</th>
+              <th>學號</th>
+              <th>姓名</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <!-- 動態載入 -->
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let rawHistory = [];
+    let filteredData = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      setupEventHandlers();
+      
+      if (getGasUrl()) {
+        await loadHistory();
+      }
+    });
+
+    async function loadHistory() {
+      try {
+        Loader.show('載入歷史紀錄中...');
+        rawHistory = await API.getLotteryHistory();
+        
+        // 建立年份清單
+        const years = [...new Set(rawHistory.map(h => h['活動年份']))].filter(Boolean).sort((a,b)=>b-a);
+        const selYear = document.getElementById('flt-year');
+        years.forEach(y => selYear.appendChild(new Option(`${y} 年度`, y)));
+
+        // 建立獎品清單
+        const prizes = [...new Set(rawHistory.map(h => h['獎品名稱']))].filter(Boolean);
+        const selPrize = document.getElementById('flt-prize');
+        prizes.forEach(p => selPrize.appendChild(new Option(p, p)));
+
+        // 預設選今年
+        const currentYear = new Date().getFullYear().toString();
+        if (years.includes(currentYear)) {
+          selYear.value = currentYear;
+        }
+
+        renderHistory();
+
+      } catch(err) {
+        showToast('無法取得歷史紀錄: ' + err.message, 'error');
+      } finally {
+        Loader.hide();
+      }
+    }
+
+    function setupEventHandlers() {
+      document.getElementById('flt-year').addEventListener('change', renderHistory);
+      document.getElementById('flt-prize').addEventListener('change', renderHistory);
+      document.getElementById('srch-kw').addEventListener('input', renderHistory);
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        if(filteredData.length === 0) return showToast('沒有資料可匯出');
+        
+        // 轉換資料格式給 PapaParse
+        const exportData = filteredData.map(d => ({
+          '活動年份': d['活動年份'],
+          '抽籤時間': new Date(d['抽籤時間']).toLocaleString('zh-TW'),
+          '獎品名稱': d['獎品名稱'],
+          '年級範圍': d['年級範圍'],
+          '年級': d['年級'],
+          '班級': d['班級'],
+          '學號': d['學號'],
+          '姓名': d['姓名']
+        }));
+
+        const csv = Papa.unparse(exportData);
+        // 加上 BOM 讓 Excel 讀取中文正常
+        const blob = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const fn = document.getElementById('flt-year').value;
+        a.download = `抽籤紀錄_${fn || '全部'}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    function renderHistory() {
+      const year = document.getElementById('flt-year').value;
+      const prize = document.getElementById('flt-prize').value;
+      const kw = document.getElementById('srch-kw').value.trim().toLowerCase();
+      
+      const tbody = document.getElementById('history-body');
+      tbody.innerHTML = '';
+
+      filteredData = rawHistory.filter(h => {
+        if(year && String(h['活動年份']) !== year) return false;
+        if(prize && h['獎品名稱'] !== prize) return false;
+        if(kw && !h['姓名'].toLowerCase().includes(kw) && !String(h['學號']).includes(kw)) return false;
+        return true;
+      });
+
+      // 倒序排列（最新在前）
+      filteredData.sort((a,b) => new Date(b['抽籤時間']) - new Date(a['抽籤時間']));
+
+      if (filteredData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-secondary);">找不到紀錄</td></tr>';
+        document.getElementById('btn-export-csv').style.display = 'none';
+        return;
+      }
+
+      document.getElementById('btn-export-csv').style.display = 'inline-flex';
+
+      filteredData.forEach(h => {
+        const tr = document.createElement('tr');
+        const dt = new Date(h['抽籤時間']);
+        const timeStr = dt.toLocaleDateString('zh-TW') + ' ' + dt.toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+        
+        tr.innerHTML = `
+          <td><span class="badge badge-success">${h['活動年份']}</span></td>
+          <td style="font-size:0.85rem; color:var(--text-secondary);">${timeStr}</td>
+          <td style="color:var(--accent-color); font-weight:bold;">${h['獎品名稱']}</td>
+          <td>${h['年級範圍']} 年級</td>
+          <td>${h['年級']}年${h['班級']}班</td>
+          <td>${h['學號']}</td>
+          <td>${h['姓名']}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+  </script>
+</body>
+</html>

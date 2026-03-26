@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>抽籤系統 - 系統管理</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+  
+  <!-- Content -->
+  <div class="container">
+    <div class="glass-panel">
+      
+      <div class="header-flex">
+        <h2>⚙️ 系統管理</h2>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-students">學生名冊</button>
+        <button class="tab-btn" data-tab="tab-prizes">獎品管理</button>
+        <button class="tab-btn" data-tab="tab-settings">系統設定</button>
+      </div>
+
+      <!-- 學生管理 -->
+      <div id="tab-students" class="tab-content active">
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px; margin-top:16px;">
+          <!-- 左側：單筆新增 -->
+          <div style="background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+            <h3>單筆新增/修改學生</h3>
+            <form id="student-form" style="margin-top:16px; display:flex; flex-direction:column; gap:12px;">
+              <div style="display:flex; gap:12px;">
+                <div class="form-group" style="flex:1; margin:0;"><label>年級</label><input type="number" id="stu-grade" required min="1" max="6" placeholder="如: 1"></div>
+                <div class="form-group" style="flex:1; margin:0;"><label>班級</label><input type="number" id="stu-class" required min="1" placeholder="如: 1"></div>
+              </div>
+              <div style="display:flex; gap:12px;">
+                <div class="form-group" style="flex:1; margin:0;"><label>學號</label><input type="text" id="stu-id" required placeholder="必要欄位 (可作修改依據)"></div>
+                <div class="form-group" style="flex:1; margin:0;"><label>姓名</label><input type="text" id="stu-name" required placeholder="如: 王小明"></div>
+              </div>
+              <button type="submit" class="btn btn-primary">儲存學生</button>
+            </form>
+          </div>
+
+          <!-- 右側：CSV 匯入 -->
+          <div style="background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+            <h3>批次匯入 (CSV)</h3>
+            <p style="color:var(--text-secondary); margin-bottom:16px; font-size:0.9rem;">
+              包含「年級」、「班級」、「學號」、「姓名」四個欄位。匯入將覆蓋現有資料。
+            </p>
+            <div id="dropzone" class="dropzone" style="padding: 24px;">
+              <p>拖曳 CSV 至此，或點擊選取檔案</p>
+              <input type="file" id="fileinput" accept=".csv" style="display:none">
+            </div>
+          </div>
+        </div>
+
+        <!-- CSV 預覽 -->
+        <div id="preview-section" style="display:none; margin-top: 24px; background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+            <h3>預覽匯入結果 (<span id="preview-count">0</span>筆)</h3>
+            <div style="display:flex; gap:8px;">
+              <button id="btn-import-cancel" class="btn btn-outline">取消</button>
+              <button id="btn-import-confirm" class="btn btn-success">✅ 確定匯入並覆蓋</button>
+            </div>
+          </div>
+          <div class="table-responsive" style="max-height: 250px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>年級</th><th>班級</th><th>學號</th><th>姓名</th>
+                </tr>
+              </thead>
+              <tbody id="preview-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 現有學生列表 -->
+        <div style="margin-top:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>現有學生名冊 (<span id="student-count">0</span>人)</h3>
+            <input type="text" id="srch-admin-student" placeholder="🔍 搜尋姓名或學號" style="width:200px;">
+          </div>
+          <div class="table-responsive" style="max-height: 400px; margin-top:12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>年級</th>
+                  <th>班級</th>
+                  <th>學號</th>
+                  <th>姓名</th>
+                  <th style="width:140px;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="student-tbody">
+                <!-- 動態載入 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 獎品管理 -->
+      <div id="tab-prizes" class="tab-content">
+        <form id="prize-form" class="header-flex" style="align-items: flex-end; gap:16px; margin-top: 16px;">
+          <input type="hidden" id="prize-id">
+          <div class="form-group" style="flex:2; margin:0;">
+            <label>名稱</label>
+            <input type="text" id="prize-name" required placeholder="如：腳踏車">
+          </div>
+          <div class="form-group" style="flex:1; margin:0;">
+            <label>數量</label>
+            <input type="number" id="prize-total" required placeholder="10" min="1">
+          </div>
+          <button type="submit" class="btn btn-primary" style="height: 44px; margin:0;">儲存</button>
+          <button type="button" class="btn btn-outline" id="btn-prize-cancel" style="display:none; height: 44px; margin:0;">取消</button>
+        </form>
+
+        <div class="table-responsive" style="margin-top:24px;">
+          <table>
+            <thead>
+              <tr>
+                <th>獎品名稱</th>
+                <th>總數量</th>
+                <th>已抽數</th>
+                <th>剩餘數</th>
+                <th style="width: 140px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="prize-tbody">
+              <!-- JS 動態產生 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 系統設定 -->
+      <div id="tab-settings" class="tab-content">
+        <div class="form-group" style="margin-top:24px;">
+          <label for="gas-url">GAS Web App URL (後端網址)</label>
+          <input type="text" id="gas-url" placeholder="https://script.google.com/macros/s/...">
+          <button id="btn-save-url" class="btn btn-primary" style="margin-top:12px;">儲存網址</button>
+        </div>
+
+        <hr style="border:0; border-top:1px solid var(--border-color); margin:32px 0;">
+
+        <h3>年度維護</h3>
+        <p style="color:var(--text-secondary); margin-bottom:16px;">
+          新年度開始前，請執行【年度重設】。此操作會：<br>
+          1. 備份上一年度的 學生清單、打卡紀錄 並清空目前資料<br>
+          2. 獎品清單的「已抽數」歸零（保留獎品設定）<br>
+          3. 抽獎歷史紀錄永久保留（供「歷史紀錄頁面」查詢）
+        </p>
+
+        <button id="btn-reset-year" class="btn btn-danger">⚠️ 執行年度重設</button>
+        
+        <div id="reset-modal" style="display:none; margin-top:16px; background: rgba(218,54,51,0.1); padding:16px; border-radius:8px; border:1px solid var(--danger-color);">
+          <p style="color:var(--danger-color); font-weight:bold; margin-bottom:8px;">即將重設全部活動進度。請輸入密碼以確認（預設密碼為: <code style="color:white;background:#000;padding:2px 4px;">reset2025</code>）</p>
+          <div style="display:flex; gap:8px;">
+            <input type="password" id="reset-pwd" placeholder="輸入密碼" style="max-width:200px;">
+            <button id="btn-confirm-reset" class="btn btn-danger">確認重設</button>
+            <button class="btn btn-outline" onclick="document.getElementById('reset-modal').style.display='none'">取消</button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let preparedCSVData = null;
+    let allPrizes = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setupTabs();
+      
+      // GAS URL 初始化
+      document.getElementById('gas-url').value = getGasUrl();
+      document.getElementById('btn-save-url').addEventListener('click', () => {
+        setGasUrl(document.getElementById('gas-url').value.trim());
+        showToast('GAS 網址已儲存');
+      });
+
+      // 初始化表單與列表
+      if (getGasUrl()) {
+        loadPrizes();
+        loadAdminStudents();
+      }
+
+      setupPrizeForm();
+      setupCsvUploader();
+      setupSingleStudentForm();
+      setupResetYear();
+    });
+
+    // ===================================
+    // 學生管理邏輯 (單筆與名冊)
+    // ===================================
+    let allAdminStudents = [];
+    
+    async function loadAdminStudents() {
+      try {
+        Loader.show('載入學生名冊中...');
+        allAdminStudents = await API.getStudents();
+        document.getElementById('student-count').textContent = allAdminStudents.length;
+        renderAdminStudents();
+      } catch (err) {
+        showToast('無法取得學生資料', 'error');
+      } finally {
+        Loader.hide();
+      }
+    }
+
+    function renderAdminStudents() {
+      const tbody = document.getElementById('student-tbody');
+      tbody.innerHTML = '';
+      
+      const kw = document.getElementById('srch-admin-student')?.value.trim().toLowerCase() || '';
+
+      const filtered = allAdminStudents.filter(s => {
+        if (!kw) return true;
+        return s['姓名'].toLowerCase().includes(kw) || String(s['學號']).includes(kw);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">名冊中尚無資料</td></tr>';
+        return;
+      }
+
+      // 為了效能，最多顯示 100 筆，其餘靠搜尋
+      filtered.slice(0, 100).forEach(s => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${s['年級']}</td>
+          <td>${s['班級']}</td>
+          <td>${s['學號']}</td>
+          <td>${s['姓名']}</td>
+          <td>
+            <button class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="editStudent('${s['學號']}')">編輯</button>
+            <button class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="delStudent('${s['學號']}')">刪除</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function setupSingleStudentForm() {
+      // 搜尋綁定
+      document.getElementById('srch-admin-student')?.addEventListener('input', renderAdminStudents);
+
+      document.getElementById('student-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          grade: document.getElementById('stu-grade').value,
+          class: document.getElementById('stu-class').value,
+          studentId: document.getElementById('stu-id').value,
+          name: document.getElementById('stu-name').value
+        };
+
+        try {
+          Loader.show('儲存中...');
+          await API.upsertStudent(payload);
+          showToast('學生資料儲存成功');
+          e.target.reset();
+          await loadAdminStudents(); // 重新載入名冊
+        } catch(err) {
+          showToast('儲存失敗: ' + err.message, 'error');
+        } finally {
+          Loader.hide();
+        }
+      });
+    }
+
+    window.editStudent = function(studentId) {
+      const s = allAdminStudents.find(x => String(x['學號']) === String(studentId));
+      if(s) {
+        document.getElementById('stu-grade').value = s['年級'];
+        document.getElementById('stu-class').value = s['班級'];
+        document.getElementById('stu-id').value = s['學號'];
+        document.getElementById('stu-name').value = s['姓名'];
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    window.delStudent = async function(studentId) {
+      if(!confirm('確定要刪除這名學生嗎？刪除後若有打卡記錄將可能遺失連結對應。')) return;
+      try {
+        Loader.show('刪除中...');
+        await API.deleteStudent(studentId);
+        showToast('學生已刪除');
+        await loadAdminStudents();
+      } catch (err) {
+        showToast('刪除失敗: ' + err.message, 'error');
+      } finally {
+        Loader.hide();
+      }
+    };
+
+    // ===================================
+    // 獎品管理邏輯
+    // ===================================
+    async function loadPrizes() {
+      try {
+        Loader.show('載入獎品中...');
+        allPrizes = await API.getPrizes();
+        renderPrizes();
+      } catch (err) {
+        showToast('無法取得獎品資料: ' + err.message, 'error');
+      } finally {
+        Loader.hide();
+      }
+    }
+
+    function renderPrizes() {
+      const tbody = document.getElementById('prize-tbody');
+      tbody.innerHTML = '';
+      
+      if (!allPrizes || allPrizes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">尚無獎品，請在上方新增</td></tr>';
+        return;
+      }
+
+      allPrizes.forEach(p => {
+        const total = Number(p['總數量'] || 0);
+        const drawn = Number(p['已抽數量'] || 0);
+        const remain = total - drawn;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${p['名稱']}</td>
+          <td>${total}</td>
+          <td>${drawn}</td>
+          <td><span class="badge ${remain > 0 ? 'badge-success' : 'badge-danger'}">${remain}</span></td>
+          <td>
+            <button class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="editPrize('${p['獎品ID']}')">編輯</button>
+            <button class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deletePrize('${p['獎品ID']}')">刪除</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function setupPrizeForm() {
+      const form = document.getElementById('prize-form');
+      const btnCancel = document.getElementById('btn-prize-cancel');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('prize-id').value;
+        const name = document.getElementById('prize-name').value;
+        const total = document.getElementById('prize-total').value;
+
+        try {
+          Loader.show('儲存中...');
+          await API.upsertPrize({ id, name, total: Number(total) });
+          showToast('獎品儲存成功');
+          
+          form.reset();
+          document.getElementById('prize-id').value = '';
+          btnCancel.style.display = 'none';
+          
+          await loadPrizes();
+        } catch(err) {
+          showToast('儲存失敗: ' + err.message, 'error');
+        } finally {
+          Loader.hide();
+        }
+      });
+
+      btnCancel.addEventListener('click', () => {
+        form.reset();
+        document.getElementById('prize-id').value = '';
+        btnCancel.style.display = 'none';
+      });
+    }
+
+    window.editPrize = function(id) {
+      const p = allPrizes.find(x => x['獎品ID'] === id);
+      if(p) {
+        document.getElementById('prize-id').value = p['獎品ID'];
+        document.getElementById('prize-name').value = p['名稱'];
+        document.getElementById('prize-total').value = p['總數量'];
+        document.getElementById('btn-prize-cancel').style.display = 'inline-flex';
+      }
+    };
+
+    window.deletePrize = async function(id) {
+      if(!confirm('確定要刪除此獎品嗎？')) return;
+      try {
+        Loader.show('刪除中...');
+        await API.deletePrize(id);
+        showToast('獎品已刪除');
+        await loadPrizes();
+      } catch(err) {
+        showToast('刪除失敗: ' + err.message, 'error');
+      } finally {
+        Loader.hide();
+      }
+    };
+
+    // ===================================
+    // CSV 匯入邏輯
+    // ===================================
+    function setupCsvUploader() {
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('fileinput');
+
+      dropzone.addEventListener('click', () => fileInput.click());
+
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      });
+
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, () => dropzone.classList.add('dragover'));
+      });
+
+      ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, () => dropzone.classList.remove('dragover'));
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        if(e.dataTransfer.files.length) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if(e.target.files.length) {
+          handleFile(e.target.files[0]);
+        }
+      });
+
+      document.getElementById('btn-import-cancel').addEventListener('click', () => {
+        document.getElementById('preview-section').style.display = 'none';
+        preparedCSVData = null;
+        fileInput.value = '';
+      });
+
+      document.getElementById('btn-import-confirm').addEventListener('click', async () => {
+        if(!preparedCSVData) return;
+        if(!confirm('🚨 警告：批次匯入將會「完全覆蓋」並清空目前的學生名冊，確定要執行嗎？')) return;
+        
+        try {
+          Loader.show('匯入中，這可能需要幾秒鐘...');
+          const res = await API.importStudents(preparedCSVData);
+          showToast(`成功匯入 ${res.count} 筆資料`);
+          document.getElementById('preview-section').style.display = 'none';
+          preparedCSVData = null;
+          fileInput.value = '';
+          await loadAdminStudents(); // 重新載入下方名冊
+        } catch(err) {
+          showToast('匯入失敗: ' + err.message, 'error');
+        } finally {
+          Loader.hide();
+        }
+      });
+    }
+
+    function handleFile(file) {
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          const data = results.data;
+          
+          // 驗證標題
+          if(data.length === 0) {
+            showToast('檔案內沒有資料', 'error');
+            return;
+          }
+          const row0 = data[0];
+          if(!('年級' in row0) || !('班級' in row0) || !('學號' in row0) || !('姓名' in row0)) {
+            showToast('CSV 欄位名稱錯誤！需包含：年級,班級,學號,姓名', 'error');
+            return;
+          }
+
+          preparedCSVData = data.map(r => ({
+            grade: r['年級'], class: r['班級'], studentId: r['學號'], name: r['姓名']
+          }));
+
+          // 渲染預覽(最多100筆防止卡死)
+          const tbody = document.getElementById('preview-body');
+          tbody.innerHTML = '';
+          const previewData = preparedCSVData.slice(0, 100);
+          
+          previewData.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${r.grade}</td><td>${r.class}</td><td>${r.studentId}</td><td>${r.name}</td>`;
+            tbody.appendChild(tr);
+          });
+
+          document.getElementById('preview-count').textContent = preparedCSVData.length;
+          document.getElementById('preview-section').style.display = 'block';
+        }
+      });
+    }
+
+    // ===================================
+    // 年度重設邏輯
+    // ===================================
+    function setupResetYear() {
+      document.getElementById('btn-reset-year').addEventListener('click', () => {
+        document.getElementById('reset-modal').style.display = 'block';
+      });
+
+      document.getElementById('btn-confirm-reset').addEventListener('click', async () => {
+        const pwd = document.getElementById('reset-pwd').value;
+        if(!pwd) {
+          showToast('請輸入密碼', 'error');
+          return;
+        }
+
+        try {
+          Loader.show('重設並備份資料中...');
+          await API.resetYear(pwd);
+          showToast('年度重設成功！舊資料已備份');
+          document.getElementById('reset-modal').style.display = 'none';
+          document.getElementById('reset-pwd').value = '';
+          await loadPrizes(); // 重新載入歸零後的獎品
+        } catch(err) {
+          showToast('重設失敗: ' + err.message, 'error');
+        } finally {
+          Loader.hide();
+        }
+      });
+    }
+  </script>
+</body>
+</html>

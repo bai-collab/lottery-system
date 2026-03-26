@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>抽籤系統 - 主介面</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* 特定樣式覆蓋或擴充 */
+    .student-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    
+    .student-card {
+      background: rgba(22, 27, 34, 0.5);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    
+    .student-card:hover {
+      background: rgba(88, 166, 255, 0.1);
+      border-color: var(--accent-color);
+    }
+    
+    .student-card.checked {
+      background: rgba(35, 134, 54, 0.1);
+      border-color: var(--success-color);
+    }
+
+    .check-icon {
+      font-size: 1.5rem;
+      color: var(--text-secondary);
+      transition: color 0.2s;
+    }
+    .student-card.checked .check-icon {
+      color: var(--success-color);
+    }
+
+    /* 抽籤結果區 */
+    #lottery-result-area {
+      margin-top: 32px;
+      padding: 24px;
+      background: rgba(0,0,0,0.3);
+      border-radius: var(--radius);
+      border: 1px solid var(--accent-color);
+      display: none;
+      text-align: center;
+    }
+
+    .winner-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin: 24px 0;
+    }
+
+    .winner-card {
+      background: linear-gradient(135deg, var(--accent-color) 0%, #a371f7 100%);
+      color: white;
+      padding: 16px 24px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 15px rgba(88,166,255,0.4);
+      animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+      opacity: 0;
+      transform: scale(0.8);
+    }
+
+    @keyframes popIn {
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* 老虎機滾動特效 */
+    #rolling-box {
+      font-size: 2rem;
+      font-weight: bold;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      display: none;
+    }
+
+  </style>
+</head>
+<body>
+  
+  <div class="container">
+    <div class="glass-panel">
+      
+      <div class="header-flex">
+        <h2>🎉 園遊會活動中心</h2>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-challenge">闖關打卡</button>
+        <button class="tab-btn" data-tab="tab-lottery" id="btn-tab-lottery">大會抽籤</button>
+      </div>
+
+      <!-- 闖關打卡 -->
+      <div id="tab-challenge" class="tab-content active">
+        
+        <div style="display:flex; gap:16px; margin-bottom: 24px; flex-wrap: wrap;">
+          <input type="text" id="srch-student" placeholder="🔍 搜尋姓名或學號..." style="flex:1; min-width: 200px;">
+          <select id="flt-grade" style="width:120px;">
+            <option value="">所有年級</option>
+            <option value="1">一年級</option><option value="2">二年級</option>
+            <option value="3">三年級</option><option value="4">四年級</option>
+            <option value="5">五年級</option><option value="6">六年級</option>
+          </select>
+          <select id="flt-class" style="width:120px;">
+            <option value="">所有班級</option>
+          </select>
+          <select id="flt-status" style="width:150px;">
+            <option value="">全部狀態</option>
+            <option value="true">✅ 已闖關</option>
+            <option value="false">❌ 未闖關</option>
+          </select>
+        </div>
+
+        <div id="student-grid" class="student-grid">
+          <!-- JS 渲染 -->
+        </div>
+      </div>
+
+      <!-- 大會抽籤 -->
+      <div id="tab-lottery" class="tab-content">
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:24px;">
+          
+          <!-- 左側設定 -->
+          <div>
+            <h3>抽籤設定</h3>
+            <div class="form-group" style="background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+              <label>1. 選擇年級 (可多選)</label>
+              <div class="checkbox-list" id="grade-checkboxes">
+                <label class="checkbox-label"><input type="checkbox" id="chk-all-grades"> 全選</label>
+                <label class="checkbox-label"><input type="checkbox" name="grade" value="1"> 一</label>
+                <label class="checkbox-label"><input type="checkbox" name="grade" value="2"> 二</label>
+                <label class="checkbox-label"><input type="checkbox" name="grade" value="3"> 三</label>
+                <label class="checkbox-label"><input type="checkbox" name="grade" value="4"> 四</label>
+                <label class="checkbox-label"><input type="checkbox" name="grade" value="5"> 五</label>
+                <label class="checkbox-label"><input type="checkbox" name="grade" value="6"> 六</label>
+              </div>
+            </div>
+
+            <div class="form-group" style="background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+              <label>2. 選擇獎品</label>
+              <select id="sel-prize">
+                <option value="">-- 請選擇獎品 --</option>
+              </select>
+              <div id="prize-info" style="margin-top:8px; font-size:0.85rem; color:var(--accent-color);"></div>
+            </div>
+
+            <div class="form-group" style="background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+              <label>3. 抽出人數</label>
+              <input type="number" id="num-count" value="1" min="1" max="50">
+            </div>
+
+            <div class="form-group" style="background:rgba(0,0,0,0.2); padding:16px; border-radius:8px;">
+              <label>4. 條件限制</label>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="chk-require-challenge" checked> 僅限「已闖關」學生始可參加
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="chk-exclude-won" checked> 排除本年度內已中過獎的學生
+                </label>
+              </div>
+            </div>
+
+            <button id="btn-draw" class="btn btn-primary" style="width:100%; height:50px; font-size:1.2rem; margin-top:16px;">
+              🎰 開始抽籤
+            </button>
+          </div>
+
+          <!-- 右側結果 -->
+          <div>
+            <h3>抽籤結果公告</h3>
+            
+            <div id="rolling-box">抽取中...</div>
+            
+            <div id="lottery-result-area">
+              <h2 id="result-prize-name" style="color:var(--accent-color);"></h2>
+              <div id="winner-list" class="winner-list"></div>
+              
+              <div style="margin-top:24px; padding-top:16px; border-top:1px solid var(--border-color);">
+                <button id="btn-confirm-save" class="btn btn-success" style="width:100%; height:44px;">
+                  💾 確認無誤並寫入紀錄
+                </button>
+                <p style="font-size:0.8rem; color:var(--text-secondary); margin-top:8px;">
+                  * 按下確認前，名單不算數，您可隨時重新點擊「開始抽籤」重抽。
+                </p>
+              </div>
+            </div>
+            
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let allStudents = [];
+    let challengeData = {}; // studentId -> status (true/false)
+    let allPrizes = [];
+    let currentLotteryResult = null; // 暫存抽獎結果
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      setupTabs();
+      setupEventHandlers();
+
+      if (getGasUrl()) {
+        await initData();
+      }
+    });
+
+    // ===================================
+    // 初始化與闖關打卡
+    // ===================================
+    async function initData() {
+      try {
+        Loader.show('載入資料中...');
+        const [students, challenges] = await Promise.all([
+          API.getStudents(),
+          API.getChallengeStatus()
+        ]);
+        
+        allStudents = students;
+        challenges.forEach(c => {
+          challengeData[c['學號']] = (c['已闖關(TRUE/FALSE)'] === true || c['已闖關(TRUE/FALSE)'] === 'TRUE' || c['已闖關(TRUE/FALSE)'] === 'true');
+        });
+
+        // 提取有的班級
+        const classes = [...new Set(students.map(s => s['班級']))].sort();
+        const fltClass = document.getElementById('flt-class');
+        classes.forEach(c => {
+          fltClass.appendChild(new Option(`${c}班`, c));
+        });
+
+        renderStudents();
+      } catch (err) {
+        showToast('資料載入失敗: ' + err.message, 'error');
+      } finally {
+        Loader.hide();
+      }
+    }
+
+    function setupEventHandlers() {
+      // 搜尋器事件
+      ['srch-student', 'flt-grade', 'flt-class', 'flt-status'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderStudents);
+      });
+
+      // 抽籤 Tab 載入獎品
+      document.getElementById('btn-tab-lottery').addEventListener('click', async () => {
+        if(allPrizes.length === 0 && getGasUrl()) {
+          allPrizes = await API.getPrizes();
+          const sel = document.getElementById('sel-prize');
+          allPrizes.forEach(p => sel.appendChild(new Option(p['名稱'], p['獎品ID'])));
+        }
+        // 切換 Tab 時隱藏舊結果
+        document.getElementById('lottery-result-area').style.display = 'none';
+      });
+
+      // 選擇獎品時顯示剩餘數量
+      document.getElementById('sel-prize').addEventListener('change', (e) => {
+        const p = allPrizes.find(x => x['獎品ID'] === e.target.value);
+        const info = document.getElementById('prize-info');
+        if (p) {
+          const remain = Number(p['總數量']) - Number(p['已抽數量']);
+          info.textContent = `總數: ${p['總數量']} | 剩餘可抽: ${remain}`;
+          document.getElementById('num-count').max = remain;
+        } else {
+          info.textContent = '';
+        }
+      });
+
+      // 年級全選連動
+      const chkAll = document.getElementById('chk-all-grades');
+      const gradeChks = document.querySelectorAll('input[name="grade"]');
+      chkAll.addEventListener('change', (e) => {
+        gradeChks.forEach(chk => chk.checked = e.target.checked);
+      });
+      gradeChks.forEach(chk => {
+        chk.addEventListener('change', () => {
+          chkAll.checked = Array.from(gradeChks).every(c => c.checked);
+        });
+      });
+
+      // 抽籤按鈕
+      document.getElementById('btn-draw').addEventListener('click', handleDraw);
+      document.getElementById('btn-confirm-save').addEventListener('click', confirmSaveLottery);
+    }
+
+    function renderStudents() {
+      const kw = document.getElementById('srch-student').value.trim().toLowerCase();
+      const grade = document.getElementById('flt-grade').value;
+      const cls = document.getElementById('flt-class').value;
+      const statusStr = document.getElementById('flt-status').value;
+      
+      const grid = document.getElementById('student-grid');
+      grid.innerHTML = '';
+
+      // 以防畫面過多DOM卡頓，限制顯示前 300 筆，引導使用者搜尋
+      let matchCount = 0;
+
+      for (const s of allStudents) {
+        if(matchCount >= 300) break;
+
+        const isChecked = challengeData[s['學號']] === true;
+        
+        // 篩選
+        if (kw && !s['姓名'].toLowerCase().includes(kw) && !String(s['學號']).includes(kw)) continue;
+        if (grade && String(s['年級']) !== grade) continue;
+        if (cls && String(s['班級']) !== cls) continue;
+        if (statusStr !== '') {
+          if (statusStr === 'true' && !isChecked) continue;
+          if (statusStr === 'false' && isChecked) continue;
+        }
+
+        matchCount++;
+
+        const card = document.createElement('div');
+        card.className = `student-card ${isChecked ? 'checked' : ''}`;
+        card.onclick = () => toggleChallenge(s['學號'], card);
+        card.innerHTML = `
+          <div>
+            <div style="font-size:0.8rem; color:var(--text-secondary);">${s['年級']}年${s['班級']}班</div>
+            <div style="font-size:1.1rem; font-weight:bold;">${s['姓名']} <span style="font-size:0.8rem; font-weight:normal; color:var(--text-secondary);">(${s['學號']})</span></div>
+          </div>
+          <div class="check-icon">${isChecked ? '✅' : '○'}</div>
+        `;
+        grid.appendChild(card);
+      }
+
+      if (matchCount === 0) {
+        grid.innerHTML = '<div style="color:var(--text-secondary); width:100%; text-align:center; padding:24px;">找不到符合條件的學生</div>';
+      }
+    }
+
+    async function toggleChallenge(studentId, cardElement) {
+      // 樂觀更新 UI
+      const currentStatus = !!challengeData[studentId];
+      const newStatus = !currentStatus;
+      
+      challengeData[studentId] = newStatus;
+      if (newStatus) {
+        cardElement.classList.add('checked');
+        cardElement.querySelector('.check-icon').textContent = '✅';
+      } else {
+        cardElement.classList.remove('checked');
+        cardElement.querySelector('.check-icon').textContent = '○';
+      }
+
+      try {
+        await API.updateChallenge(studentId, newStatus);
+      } catch(err) {
+        // 退回 UI
+        challengeData[studentId] = currentStatus;
+        if (currentStatus) {
+          cardElement.classList.add('checked');
+          cardElement.querySelector('.check-icon').textContent = '✅';
+        } else {
+          cardElement.classList.remove('checked');
+          cardElement.querySelector('.check-icon').textContent = '○';
+        }
+        showToast('更新失敗: ' + err.message, 'error');
+      }
+    }
+
+    // ===================================
+    // 音效系統 (使用 Web Audio API，不需要外部檔案)
+    // ===================================
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    function playBeep() {
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      // 隨機頻率產生跳動感
+      osc.frequency.setValueAtTime(600 + Math.random() * 400, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function playWinSound() {
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      // 歡樂的琶音 (C5 -> E5 -> G5 -> C6)
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+      osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2);
+      osc.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.3);
+      
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 1.2);
+    }
+
+    // ===================================
+    // 抽籤邏輯
+    // ===================================
+    async function handleDraw() {
+      const grades = Array.from(document.querySelectorAll('input[name="grade"]:checked')).map(cb => cb.value);
+      const prizeId = document.getElementById('sel-prize').value;
+      const count = Number(document.getElementById('num-count').value);
+      const reqChallenge = document.getElementById('chk-require-challenge').checked;
+      const excWon = document.getElementById('chk-exclude-won').checked;
+
+      if (grades.length === 0) return showToast('請至少選擇一個年級', 'error');
+      if (!prizeId) return showToast('請選擇獎品', 'error');
+      if (count <= 0) return showToast('數量必須大於 0', 'error');
+
+      // 檢查獎品剩餘數量
+      const p = allPrizes.find(x => x['獎品ID'] === prizeId);
+      const remain = Number(p['總數量']) - Number(p['已抽數量']);
+      if (count > remain) return showToast(`此獎品只剩 ${remain} 份`, 'error');
+
+      // 先鎖定畫面等待後端處理資料 (隱藏 GAS 的網路延遲)
+      Loader.show('🤖 伺服器洗牌中...');
+
+      try {
+        const payload = { grades, prizeId, count, requireChallenge: reqChallenge, excludeWon: excWon };
+        const res = await API.drawLottery(payload);
+        Loader.hide();
+
+        if (!res.success) {
+          return showToast(res.message, 'error');
+        }
+
+        // 後端資料回來後，開始執行 1.5 秒的視覺+音效動畫
+        document.getElementById('lottery-result-area').style.display = 'none';
+        const rollingBox = document.getElementById('rolling-box');
+        rollingBox.style.display = 'flex';
+        
+        let rollCount = 0;
+        let timer = setInterval(() => {
+          playBeep(); // 播放滾動音效
+          let r1 = Math.floor(Math.random() * 6) + 1;
+          let r2 = Math.floor(Math.random() * 9999).toString().padStart(4, '0');
+          rollingBox.innerHTML = `🎰 抽出中... [${r1}年級-${r2}]`;
+          
+          rollCount++;
+          if (rollCount >= 30) { // 30次 * 50ms = 1.5秒
+            clearInterval(timer);
+            rollingBox.style.display = 'none';
+            playWinSound(); // 播放中獎音效
+            
+            // 顯示最終結果
+            currentLotteryResult = {
+              winners: res.winners,
+              prizeId: prizeId,
+              prizeName: p['名稱'],
+              grades: grades
+            };
+
+            const resultArea = document.getElementById('lottery-result-area');
+            const winnerList = document.getElementById('winner-list');
+            
+            document.getElementById('result-prize-name').textContent = `🎁 ${p['名稱']}`;
+            winnerList.innerHTML = '';
+            
+            res.winners.forEach((w, idx) => {
+              const wCard = document.createElement('div');
+              wCard.className = 'winner-card';
+              wCard.style.animationDelay = `${idx * 0.15}s`;
+              wCard.innerHTML = `
+                <div style="font-size:0.8rem; opacity:0.8">${w['年級']}年${w['班級']}班</div>
+                <div>${w['姓名']}</div>
+              `;
+              winnerList.appendChild(wCard);
+            });
+
+            resultArea.style.display = 'block';
+          }
+        }, 50);
+
+      } catch (err) {
+        Loader.hide();
+        showToast('抽籤失敗: ' + err.message, 'error');
+      }
+    }
+
+    async function confirmSaveLottery() {
+      if (!currentLotteryResult) return;
+      
+      try {
+        Loader.show('寫入紀錄中...');
+        const payload = {
+          winners: currentLotteryResult.winners,
+          prizeId: currentLotteryResult.prizeId,
+          grades: currentLotteryResult.grades
+        };
+        
+        await API.saveLotteryResult(payload);
+        showToast('紀錄已寫入！');
+        
+        // 隱藏結果區，準備下一次
+        document.getElementById('lottery-result-area').style.display = 'none';
+        currentLotteryResult = null;
+        
+        // 刷新獎品數量
+        allPrizes = await API.getPrizes();
+        // 觸發 select change 事件更新顯示
+        document.getElementById('sel-prize').dispatchEvent(new Event('change'));
+
+      } catch(err) {
+        showToast('寫入失敗: ' + err.message, 'error');
+      } finally {
+        Loader.hide();
+      }
+    }
+
+  </script>
+</body>
+</html>
